@@ -24,6 +24,59 @@
 
 </div>
 
+## Two runtimes in this fork
+
+| | MLX / PyTorch (upstream, unchanged) | Hybrid ORT-web (added here) |
+|---|---|---|
+| Use case | Python CLI / service, maximum throughput | Electron app on Apple Silicon, no Python sidecar |
+| Runtime | `libra_tts` in Python — MLX, CUDA or ORT CPU | TypeScript/JS + `onnxruntime-web` in the renderer |
+| Weights | ~1.0 GB bf16 safetensors, or 1.74 GB fp32 ONNX | **872 MB weights-only fp16 ONNX** |
+| Warm perf | 7.7× real time (M5 Max, one sentence) | RTF 0.95× for 12 frames; ~0.9 s to first frame |
+| Platforms | macOS / Windows / Linux | macOS Apple Silicon (WebGPU + WASM) |
+
+The upstream Python/MLX path below is untouched. This fork adds a second path for apps that cannot ship Python.
+
+## Hybrid engine — no Python at runtime
+
+`web/` is the Vite/Bun dev app and reference engine; `bench/`, `golden/`, `quant/` and `docs/` are the supporting tooling. Inference is entirely JS/TS + WASM — Python is **dev-only** (golden fixtures, quantization, optional reference comparison).
+
+### Architecture
+
+1. `@huggingface/tokenizers` + a JS port of upstream's `frontend.py` build the prompt; a WASM OpenJTalk adapter (`@yomiscript/ja-accent`, 28 MB NAIST-JDIC on first use) supplies Japanese readings, with pass-through fallback and `word=kana` user overrides. Bare kanji is read as Japanese in `auto` mode.
+2. **Talker + residual-code predictor on ORT-web WASM.** The autoregressive loop makes 193 small `session.run` calls per frame; WebGPU loses there because of CPU↔GPU round-trips (1834 ms vs 811 ms warm for 12 frames).
+3. **Decoder on WebGPU.** One conv/upsample pass costs ~50–70 ms versus ~750–1000 ms on WASM. This split (`sessionsFor('hybrid')`) is what makes the engine near real time.
+4. Streaming PCM is scheduled into an `AudioContext` with a 0.5 s pre-roll and future-clamped start times (prevents choppy audio when generation is slower than the first chunk). Latency presets: `smooth` 0.5 s / 2 frames, `balanced` 0.25 s, `fast` 0.1 s / 1 frame. WAV download is included; sessions are warmed at launch.
+
+### Dev runtime
+
+```bash
+git clone https://github.com/PylotLight/Libra-TTS && cd Libra-TTS
+hf download pylotlight/Libra-TTS --include "config.json" "tokenizer.json" "frontend/*"
+hf download pylotlight/Libra-TTS --include "quant/fp16/*" --local-dir ./hf-model
+cd web
+bun install
+LIBRA_QUANT_DIR=../hf-model/quant bun run dev
+```
+
+- `/` — session/run probe (gate G1) · `/engine.html` — golden parity (G2) · `/synth.html` — end-to-end synth/playback · `/g3.html` — Japanese readings · `/matrix.html` — 27-combination precision matrix · `/bench.html` — version benchmark.
+- Dependencies at inference time: `onnxruntime-web` (WASM asyncify assets streamed from `node_modules`), `@huggingface/tokenizers`, `@yomiscript/ja-accent`. `numThreads = 1`, so no COOP/COEP headers are needed. WebGPU reports `apple / metal-3` on the tested Mac.
+- Weights never live in the repo: config/tokenizer come from the HF cache (`LIBRA_MODEL_DIR`), quantized graphs from `LIBRA_QUANT_DIR`. `git pull` never touches them.
+- For Electron: run the engine in a renderer Web Worker (WebGPU needs `navigator.gpu`) or a utility process (WASM/native); stream PCM to an AudioWorklet ring buffer; download weights on first launch into `~/Library/Application Support/<App>/Models/`, outside `asar`. Auto-fallback WebGPU → WASM → native.
+
+Status: G1 (sessions), G2 (exact codes) and G4 (quantization) pass; G3 needs a `pyopenjtalk` reference comparison on the Mac; G5 first-audio <0.5 s, thread pinning and the worker wrapper are still open. Details in [docs/VALIDATION.md](docs/VALIDATION.md) and [HYBRID.md](HYBRID.md).
+
+## Quantized weights
+
+| Build | Size | Codes vs golden | Wave max abs diff | Status |
+|---|---:|---:|---:|---|
+| fp32 ONNX | 1742 MB | 192/192 | 4.47e-8 | correctness reference (`?weights=fp32`) |
+| **fp16, weights only** | **872 MB** | **192/192** | **6.59e-6** | **shipping default** |
+| INT8 | 437 MB | 1–10/192 | ~6e-3 | rejected |
+
+Whole-graph fp16 produced invalid mixed-type nodes in ORT-web, so the converter stores large initializers as float16 and inserts `Cast` back to fp32 at every consumer — a download-size optimisation, not a compute one. INT8 keeps codes only on the decoder (7.5e-3 wave diff, and WebGPU decode 1.8–2.0 s), and destroys code parity in the loop (talker 10/192, predictor 5/192, both 1/192).
+
+Precision is selectable per graph: `?weights=fp16`, `?weights=fp32`, `?weights=int8`, or `?weights=talker=fp16,predictor=fp16,decoder=fp32` (bit-identical waveform to fp32, 1100 MB). Only 8 of 27 combinations are usable — talker/predictor must stay fp32/fp16 and the decoder fp32/fp16. The published files live at [`quant/fp16`](https://huggingface.co/pylotlight/Libra-TTS/tree/main/quant/fp16) and [`quant/int8`](https://huggingface.co/pylotlight/Libra-TTS/tree/main/quant/int8); conversion is dev-only (`quant/quantize.py`).
+
 ## Highlights
 
 - **Lowest English error rate of the open models we tested**: 1.64% WER, ahead of Magpie-357M, Kokoro-82M and both Qwen3-TTS models (2.74% at 1.7B, 3.21% at 0.6B).
@@ -123,6 +176,35 @@ ASR for Punjabi, Bengali, Urdu), seed-tts-eval scoring, lower is better. Every m
 and text processing on the same sentences, one read each. Parameters are each model's own weights as released, without a separate audio decoder (Libra and Qwen3-TTS use the
 same Qwen3-TTS codec decoder; Kokoro and KittenTTS have theirs built in). Qwen3-TTS's names count only the language
 model it grew from; its released weights are 1.9B (1.7B) and 0.9B (0.6B).
+
+### Hybrid engine: precision / latency (this fork)
+
+Apple Silicon, Chrome (WebGPU `apple / metal-3`), hybrid backend, 12 frames ≈ 0.96 s of audio, warm repeat:
+
+| talker / predictor / decoder | MB | codes | wave max abs diff | gen ms | decode ms | RTF | verdict |
+|---|---:|---:|---:|---:|---:|---:|---|
+| fp32 / fp32 / fp32 | 1742 | 192/192 | 4.47e-8 | 880 | 72 | 0.97 | reference |
+| fp32 / fp32 / fp16 | 1514 | 192/192 | 6.59e-6 | 881 | 61 | 0.99 | usable |
+| fp32 / fp16 / fp16 | 1427 | 192/192 | 6.59e-6 | 888 | 57 | 0.99 | usable |
+| fp16 / fp32 / fp32 | 1187 | 192/192 | 4.47e-8 | 892 | 60 | 0.98 | usable |
+| fp16 / fp32 / fp16 | 959 | 192/192 | 6.59e-6 | 901 | 74 | 0.95 | usable |
+| fp16 / fp16 / fp32 | 1100 | 192/192 | 4.47e-8 | 902 | 68 | 0.96 | bit-identical wave |
+| **fp16 / fp16 / fp16** | **872** | **192/192** | **6.59e-6** | **900** | **70** | **0.95** | **default** |
+| any graph = int8 | 437–1400 | 1–10/192 or 7.5e-3 wave | — | — | 1800–1990 (decoder) | 0.23–0.26 | rejected |
+
+Only 8 of 27 combinations pass both code parity and the 1e-4 waveform tolerance. Quantization here buys download size, not loop speed: generation stays ~880–900 ms for 12 frames. WebGPU is ~15× faster than WASM on the decoder but much slower on the 193-call autoregressive loop, hence the hybrid split. First-audio latency and sustained RTF for long text are still being optimized (see `docs/ROADMAP.md`).
+
+Reproduce with `/matrix.html` (all 27 combos, exports JSON) or `/bench.html` (all golden cases, per-version first-audio/RTF, exports `bench-results.json`). Charts are generated offline with no dependencies:
+
+```bash
+bun bench/report.mjs bench-results.json -o report.html
+# or from the published matrix:
+bun bench/report.mjs quant/matrix-mac-hybrid.json -o report.html
+```
+
+Published: [matrix JSON](https://huggingface.co/pylotlight/Libra-TTS/resolve/main/eval/matrix-mac-hybrid.json) · [chart report](https://huggingface.co/pylotlight/Libra-TTS/resolve/main/eval/report.html).
+
+### Model quality (upstream numbers)
 
 | model | parameters | English WER | 10-language average |
 |---|---:|---:|---:|
