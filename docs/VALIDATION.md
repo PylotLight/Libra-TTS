@@ -60,22 +60,21 @@ Implemented in `src/ja-g2p.js`: `@yomiscript/ja-accent` (jpreprocess + NAIST-JDI
 # on the NAS, once
 uv pip install onnx onnxruntime numpy
 python quant/quantize.py --input <hf-snapshot> --out /Data/files/libra-quant/fp16 --mode fp16
-python quant/quantize.py --input <hf-snapshot> --out /Data/files/libra-quant/int8 --mode int8
 # headless parity check (no Mac needed); parity-node keeps fp32 as the correctness reference
 bun scripts/parity-node.mjs 0
 WEIGHTS_SPEC=fp16 bun scripts/parity-node.mjs 0
 WEIGHTS_SPEC=talker=fp16,predictor=fp32,decoder=fp32 bun scripts/parity-node.mjs 0
 ```
 
-For the full 27-combination perf/loss matrix use **`/matrix.html` on the Mac** with backend `hybrid` — the WASM-only headless run here was too slow and was stopped. The page creates/releases sessions per combination, warms kernels, measures a clean pass, and exports `matrix-hybrid.json`.
+For the fp32/fp16 perf/loss matrix (8 combinations) use **`/matrix.html` on the Mac** with backend `hybrid`. The historical 27-combination run, including the removed INT8 build, is kept at `quant/matrix-mac-hybrid.json`. The page creates/releases sessions per combination, warms kernels, measures a clean pass, and exports JSON.
 
 Whole-graph fp16 conversion produced invalid mixed-type nodes (`Range`, `Mul`) in ORT-web, so `fp16` now stores only large initializers as float16 and inserts `Cast` nodes back to fp32 at consumers. This halves the download while keeping op types unchanged; it is a size optimisation, not a compute optimisation.
 
 - [x] fp16 graphs load in ORT-web and reproduce golden codes **exactly** for cases #0 and #1 (192/192 each); waveform diff ~6e-6 (EN) / ~1.8e-5 (JA), within the 1e-4 tolerance. Confirmed on the Mac in `/matrix.html` with `hybrid`: fp16 on any/all graphs keeps 192/192 codes.
 - [x] Full 27-combination Mac `hybrid` matrix (case #0) saved at `quant/matrix-mac-hybrid.json`: **8/27 usable** — exactly the combos where talker and predictor are fp32/fp16 and decoder is fp32/fp16.
-- [x] INT8 is rejected on **both** quality and latency. Talker INT8 → 10/192 codes (1/192 with INT8 predictor); predictor INT8 → 5/192. INT8 decoder keeps 192/192 codes but waveform diff is 7.5e-3 (vs 1e-4 tolerance) and WebGPU decode takes 1813–1988 ms instead of 57–74 ms (RTF ~0.25, i.e. 4× slower than realtime). No size benefit justifies it.
+- [x] INT8 was investigated and **removed** — see `quant/INT8-INVESTIGATION.md`. The published per-tensor build gave 1/192 codes; per-channel (1/192), logits-head-excluded (1/192) and per-channel weights-only dequant (39/192, generation 2.4× slower) did not fix it. Decoder-only INT8 kept the codes but measured 21.6 dB waveform SNR vs 58.2 dB for fp16 (audible), and dynamic INT8 decoder took 1.8–3.0 s. No INT8 build is published.
 - [x] Decision: ship **weights-only fp16 on all three graphs** — 872 MB (−50% vs fp32), 192/192 exact codes, 6.6e-6 waveform diff, gen 900 ms / decode 70 ms / RTF 0.95× (all within noise of fp32). Keep fp32 as the correctness reference. For bit-identical waveform to fp32 use `?weights=talker=fp16,predictor=fp16,decoder=fp32` (1100 MB, 4.47e-8 diff).
-- [x] Download size: 1742 MB fp32 → **872 MB fp16** → 437 MB INT8 (rejected on quality + latency).
+- [x] Download size: 1742 MB fp32 → **872 MB fp16**. No INT8 build is published.
 - [x] bf16 considered and not needed here: it is 2 bytes/weight like fp16 (no download win), fp16 already has more mantissa (10 vs 7 bits) and passes exact code parity, and ORT-web's JS `Tensor.DataTypeMap` has `float16` but no `bfloat16` (`onnxruntime-common` 1.31.1), so a bf16 + `Cast` graph would rely on kernels the web runtime does not expose. Upstream's `model.safetensors` is already bf16 for the MLX/Python path, which this fork leaves unchanged.
 
 ## G5 — Latency / resource budget (1 day, Mac)
@@ -111,7 +110,7 @@ Playback note: naive `AudioBufferSourceNode.start(playAt)` scheduling produced o
 
 Supertonic 3 was proven on Android with Flutter + ONNX Runtime CPU (~400 MB, offline). For Libra that means roughly:
 
-- [ ] Quantized weights ≤ ~500 MB (INT8 talker + fp16 decoder at minimum).
+- [ ] Quantized weights ≤ ~500 MB — **not met**: INT8 was removed, so fp16 (872 MB) is the smallest usable build here. A phone build needs a different runtime/quantization study.
 - [ ] A mobile-friendly runtime path (ORT Mobile with CoreML/NNAPI, or tract) that supports the explicit KV cache.
 - [ ] The 16 residual predictor calls/frame simplified or fused; otherwise CPU latency will be poor.
 - [ ] Warm-up at launch and CPU thread pinning, as above.

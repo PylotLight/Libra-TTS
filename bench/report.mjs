@@ -1,7 +1,7 @@
 // Dev-only: turn one or more benchmark JSON files into a standalone HTML chart
 // report (inline SVG, no CDN, no dependencies). Accepts libra-bench/1 exports
 // from /bench.html and the older matrix-hybrid.json schema.
-// Usage: bun poc/bench/report.mjs results/bench-results.json [-o report.html]
+// Usage: bun bench/report.mjs results/bench-results.json [-o report.html]
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
@@ -12,7 +12,7 @@ for (let i = 0; i < args.length; i++) {
   else files.push(args[i]);
 }
 if (!files.length) {
-  throw new Error('usage: bun poc/bench/report.mjs <results.json> [...] [-o report.html]');
+  throw new Error('usage: bun bench/report.mjs <results.json> [...] [-o report.html]');
 }
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (

@@ -21,7 +21,7 @@ cp -R /path/to/libra-quant ../libra-quant
 # or: LIBRA_QUANT_DIR=/absolute/path/to/libra-quant bun run dev
 ```
 
-Restart the dev server after changing `LIBRA_QUANT_DIR` or pulling a change to `vite.config.js`. Use `/matrix.html` → **Check assets** if sessions fail with `protobuf parsing failed`: all 9 rows must show ONNX magic bytes, not `<!doctype`. `?weights=fp32` selects the HF-cache reference graphs; `?weights=int8` and `?weights=hybrid16-8` are rejected experiments kept for comparison.
+Restart the dev server after changing `LIBRA_QUANT_DIR` or pulling a change to `vite.config.js`. Use `/matrix.html` → **Check assets** if sessions fail with `protobuf parsing failed`: all 6 rows must show ONNX magic bytes, not `<!doctype`. `?weights=fp32` selects the HF-cache reference graphs. INT8 is not published; see `quant/INT8-INVESTIGATION.md`.
 
 ## ORT wasm assets
 

@@ -58,7 +58,7 @@ bun install
 LIBRA_QUANT_DIR=../hf-model/quant bun run dev
 ```
 
-- `/` — session/run probe (gate G1) · `/engine.html` — golden parity (G2) · `/synth.html` — end-to-end synth/playback · `/g3.html` — Japanese readings · `/matrix.html` — 27-combination precision matrix · `/bench.html` — version benchmark.
+- `/` — session/run probe (gate G1) · `/engine.html` — golden parity (G2) · `/synth.html` — end-to-end synth/playback · `/g3.html` — Japanese readings · `/matrix.html` — fp32/fp16 precision matrix (8 combinations) · `/bench.html` — version benchmark.
 - Dependencies at inference time: `onnxruntime-web` (WASM asyncify assets streamed from `node_modules`), `@huggingface/tokenizers`, `@yomiscript/ja-accent`. `numThreads = 1`, so no COOP/COEP headers are needed. WebGPU reports `apple / metal-3` on the tested Mac.
 - Weights never live in the repo: config/tokenizer come from the HF cache (`LIBRA_MODEL_DIR`), quantized graphs from `LIBRA_QUANT_DIR`. `git pull` never touches them.
 - For Electron: run the engine in a renderer Web Worker (WebGPU needs `navigator.gpu`) or a utility process (WASM/native); stream PCM to an AudioWorklet ring buffer; download weights on first launch into `~/Library/Application Support/<App>/Models/`, outside `asar`. Auto-fallback WebGPU → WASM → native.
@@ -71,11 +71,10 @@ Status: G1 (sessions), G2 (exact codes) and G4 (quantization) pass; G3 needs a `
 |---|---:|---:|---:|---|
 | fp32 ONNX | 1742 MB | 192/192 | 4.47e-8 | correctness reference (`?weights=fp32`) |
 | **fp16, weights only** | **872 MB** | **192/192** | **6.59e-6** | **shipping default** |
-| INT8 | 437 MB | 1–10/192 | ~6e-3 | rejected |
 
-Whole-graph fp16 produced invalid mixed-type nodes in ORT-web, so the converter stores large initializers as float16 and inserts `Cast` back to fp32 at every consumer — a download-size optimisation, not a compute one. INT8 keeps codes only on the decoder (7.5e-3 wave diff, and WebGPU decode 1.8–2.0 s), and destroys code parity in the loop (talker 10/192, predictor 5/192, both 1/192).
+Whole-graph fp16 produced invalid mixed-type nodes in ORT-web, so the converter stores large initializers as float16 and inserts `Cast` back to fp32 at every consumer — a download-size optimisation, not a compute one. INT8 was investigated (per-channel, logits-excluded, dequantize-to-fp32 and decoder-only) and **removed**: see [`quant/INT8-INVESTIGATION.md`](quant/INT8-INVESTIGATION.md).
 
-Precision is selectable per graph: `?weights=fp16`, `?weights=fp32`, `?weights=int8`, or `?weights=talker=fp16,predictor=fp16,decoder=fp32` (bit-identical waveform to fp32, 1100 MB). Only 8 of 27 combinations are usable — talker/predictor must stay fp32/fp16 and the decoder fp32/fp16. The published files live at [`quant/fp16`](https://huggingface.co/pylotlight/Libra-TTS/tree/main/quant/fp16) and [`quant/int8`](https://huggingface.co/pylotlight/Libra-TTS/tree/main/quant/int8); conversion is dev-only (`quant/quantize.py`).
+Precision is selectable per graph: `?weights=fp16`, `?weights=fp32`, or `?weights=talker=fp16,predictor=fp16,decoder=fp32` (bit-identical waveform to fp32, 1100 MB). Only fp32/fp16 combinations are supported — talker/predictor and decoder. The published files live at [`quant/fp16`](https://huggingface.co/pylotlight/Libra-TTS/tree/main/quant/fp16); conversion is dev-only (`quant/quantize.py`).
 
 ## Highlights
 
@@ -190,9 +189,8 @@ Apple Silicon, Chrome (WebGPU `apple / metal-3`), hybrid backend, 12 frames ≈ 
 | fp16 / fp32 / fp16 | 959 | 192/192 | 6.59e-6 | 901 | 74 | 0.95 | usable |
 | fp16 / fp16 / fp32 | 1100 | 192/192 | 4.47e-8 | 902 | 68 | 0.96 | bit-identical wave |
 | **fp16 / fp16 / fp16** | **872** | **192/192** | **6.59e-6** | **900** | **70** | **0.95** | **default** |
-| any graph = int8 | 437–1400 | 1–10/192 or 7.5e-3 wave | — | — | 1800–1990 (decoder) | 0.23–0.26 | rejected |
 
-Only 8 of 27 combinations pass both code parity and the 1e-4 waveform tolerance. Quantization here buys download size, not loop speed: generation stays ~880–900 ms for 12 frames. WebGPU is ~15× faster than WASM on the decoder but much slower on the 193-call autoregressive loop, hence the hybrid split. First-audio latency and sustained RTF for long text are still being optimized (see `docs/ROADMAP.md`).
+All fp32/fp16 combinations pass both code parity and the 1e-4 waveform tolerance. The table above is extracted from the historical 27-combination run; its INT8 rows came from a build that has since been removed. Quantization here buys download size, not loop speed: generation stays ~880–900 ms for 12 frames. WebGPU is ~15× faster than WASM on the decoder but much slower on the 193-call autoregressive loop, hence the hybrid split. First-audio latency and sustained RTF for long text are still being optimized (see `docs/ROADMAP.md`).
 
 Reproduce with `/matrix.html` (all 27 combos, exports JSON) or `/bench.html` (all golden cases, per-version first-audio/RTF, exports `bench-results.json`). Charts are generated offline with no dependencies:
 

@@ -28,7 +28,7 @@
 3. **G3 — Japanese G2P**: adapter implemented (`@yomiscript/ja-accent`, 28 MB NAIST-JDIC on first use) and wired into `/synth.html`; `/g3.html` shows pass-through vs WASM readings. Remaining: compare against `pyopenjtalk` on the Mac regression set and add user reading overrides.
 4. **Engine skeleton — mostly DONE**: tokenizer (`@huggingface/tokenizers`), en/zh frontend, prompt builder, hybrid sessions, streaming 2-then-8-frame decode and AudioContext playback are in `src/frontend.js`, `src/synthesize.js`, `src/synth.js`. Remaining: cancel token, Web Worker wrapper, JA kana adapter (G3).
 5. **Latency work**: interleaved 1–2 frame first chunk → 8-frame chunks; prefix KV caching for `(voice, style, lang)`; clause splitting; batch later utterances.
-6. **Quantization DONE — ship fp16 everywhere**: weights-only fp16 on all three graphs is the default (872 MB, 192/192 codes, 6.6e-6 wave diff, RTF 0.95× on Mac hybrid); full 27-combo matrix in `quant/matrix-mac-hybrid.json`. INT8 rejected on both code parity and decode latency. fp32 remains available as `?weights=fp32`.
+6. **Quantization DONE — ship fp16 everywhere**: weights-only fp16 on all three graphs is the default (872 MB, 192/192 codes, 6.6e-6 wave diff, RTF 0.95× on Mac hybrid); historical 27-combo matrix in `quant/matrix-mac-hybrid.json`. INT8 was investigated and removed (`quant/INT8-INVESTIGATION.md`). fp32 remains available as `?weights=fp32`.
 7. **Benchmark/eval loop**: `/bench.html` measures every version (quant mixes, backends, finetune URLs) on all golden cases; `bun bench/report.mjs <json>` turns the export into standalone charts. HF card draft and upload steps are in `hf/README.md` and `docs/HF-PUBLISH.md`.
 8. **Electron integration**: utility-process/worker ↔ preload ↔ renderer, AudioWorklet ring buffer, streaming PCM, download UX, auto-fallback. Download defaults: fp16 graphs into `~/Library/Application Support/<App>/Models/`, never inside `asar`.
 9. **Package**: no Python, signed/notarized, assets outside `asar`.
@@ -39,7 +39,7 @@
 - **WebGPU wins on decoder but loses on the autoregressive loop — CONFIRMED with warm repeats** → hybrid engine: WASM for talker+predictor, WebGPU for decoder. Implemented as `sessionsFor('hybrid')` and validated on the Mac; wire it into the worker next.
 - **WebGPU fails G1** → native `tract`/`ort`/MLX Swift helper; the JS-only plan is dead but the app is still Python-free.
 - **JA G2P fails G3** → ship pass-through + reading overrides; accept a quality gap.
-- **INT8 fails G4 — CONFIRMED** → fp16 everywhere is the default; spend effort on engine latency instead.
+- **INT8 fails G4 — CONFIRMED and removed** → fp16 everywhere is the default; spend effort on engine latency instead.
 - **License view changes** → switch to Supertonic 3, where most of this work is already done upstream (Node/Web/Rust/Swift examples).
 
 ## Notes from the Supertonic Android discussion (#29)

@@ -33,22 +33,6 @@
       "backend": "wasm",
       "revision": "quant build 2026-11-27",
       "notes": "fallback when WebGPU is unavailable"
-    },
-    {
-      "id": "int8-dec",
-      "label": "fp16 loop + int8 decoder (rejected)",
-      "weights": "talker=fp16,predictor=fp16,decoder=int8",
-      "backend": "hybrid",
-      "revision": "quant build 2026-11-27",
-      "notes": "7.5e-3 wave diff and 1.9 s decode — rejected"
-    },
-    {
-      "id": "int8-all",
-      "label": "int8 everywhere (rejected)",
-      "weights": "int8",
-      "backend": "hybrid",
-      "revision": "quant build 2026-11-27",
-      "notes": "1/192 codes — rejected"
     }
   ]
 }

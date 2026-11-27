@@ -13,10 +13,12 @@ if (!root) throw new Error('Set LIBRA_MODEL_DIR to an HF snapshot containing onn
 const mode = process.env.WEIGHTS_MODE || 'fp32';
 const spec = process.env.WEIGHTS_SPEC;
 const quantRoot = process.env.LIBRA_QUANT_DIR || '/Data/files/libra-quant';
+const LEVELS = ['fp32', 'fp16', 'int8'];
 const levelFor = (name) => {
   if (!spec) return mode;
+  if (LEVELS.includes(spec)) return spec; // e.g. WEIGHTS_SPEC=int8, not a graph=level pair
   const found = spec.split(',').map((s) => s.trim().split('=')).find(([g]) => g === name);
-  return found?.[1] || 'fp32';
+  return found?.[1] || mode;
 };
 const graphPath = (name) => {
   const level = levelFor(name);

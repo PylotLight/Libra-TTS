@@ -1,4 +1,4 @@
-// Runs all 27 per-graph precision combinations in the browser, using the selected
+// Runs all fp32/fp16 per-graph precision combinations (8) in the browser, using the selected
 // backend. On Apple Silicon use `hybrid`: the 193-call loop stays on WASM and the
 // decoder runs on WebGPU, which is far faster than this box's WASM-only run.
 
@@ -7,7 +7,7 @@ import { modelUrlFor } from './weights.js';
 import { sessionsFor, generate, decode } from './engine.js';
 
 const GRAPHS = ['talker', 'predictor', 'decoder'];
-const LEVELS = ['fp32', 'fp16', 'int8'];
+const LEVELS = ['fp32', 'fp16'];
 const COMBOS = LEVELS.flatMap((t) => LEVELS.flatMap((p) => LEVELS.map((d) => ({
   talker: t, predictor: p, decoder: d,
 }))));
@@ -32,7 +32,7 @@ async function init() {
   golden = await res.json();
   caseEl.innerHTML = golden.cases.map((c, i) =>
     `<option value="${i}">#${i} ${c.lang} — ${c.utterance.slice(0, 40)}</option>`).join('');
-  statusEl.textContent = 'Ready — 27 combinations.';
+  statusEl.textContent = 'Ready — 8 combinations (INT8 removed; historical 27-combo data is in quant/matrix-mac-hybrid.json).';
 }
 
 async function checkAssets() {

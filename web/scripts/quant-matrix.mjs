@@ -1,6 +1,6 @@
 // Dev-only: measure every per-graph precision combination headlessly (ORT-web WASM).
 // Usage: LIBRA_MODEL_DIR=<hf snapshot> bun scripts/quant-matrix.mjs
-// Writes ../../poc/quant/matrix-results.json. No Mac/GPU required.
+// Writes ../../quant/matrix-results.json. No Mac/GPU required.
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { ort, sessionOptions } from '../src/ort.js';
 import { generate, decode } from '../src/engine.js';
@@ -9,7 +9,7 @@ const root = process.env.LIBRA_MODEL_DIR;
 if (!root) throw new Error('Set LIBRA_MODEL_DIR to an HF snapshot');
 const quantRoot = process.env.LIBRA_QUANT_DIR || '/Data/files/libra-quant';
 const GRAPHS = ['talker', 'predictor', 'decoder'];
-const LEVELS = ['fp32', 'fp16', 'int8'];
+const LEVELS = ['fp32', 'fp16'];
 
 const cfg = JSON.parse(readFileSync(`${root}/config.json`, 'utf8'));
 const golden = JSON.parse(readFileSync(new URL('../../golden/golden.json', import.meta.url), 'utf8'));

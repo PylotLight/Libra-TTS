@@ -1,8 +1,8 @@
-// Version-aware benchmark. Each entry in poc/bench/versions.json is one "version":
+// Version-aware benchmark. Each entry in bench/versions.json is one "version":
 // a weights spec + backend + optional model URL overrides (for a finetune). The
 // runner measures cold/warm generation, first-frame and first-audio latency, decode,
 // RTF, and golden code/waveform agreement, then exports a JSON the offline report
-// generator (poc/bench/report.mjs) turns into standalone charts.
+// generator (bench/report.mjs) turns into standalone charts.
 import { ort, sessionOptions, url } from './ort.js';
 import { modelUrlFor, parseWeights } from './weights.js';
 import { loadConfig, generate, generateFrames, decode, sessionsFor } from './engine.js';
@@ -210,7 +210,7 @@ async function run() {
       render();
     }
     progressEl.style.width = '100%';
-    statusEl.textContent = `Done — ${results.filter((r) => r.cases.length && r.cases.every((x) => x.codeOk && x.waveOk)).length}/${versions.length} usable. Export JSON, then generate charts with poc/bench/report.mjs.`;
+    statusEl.textContent = `Done — ${results.filter((r) => r.cases.length && r.cases.every((x) => x.codeOk && x.waveOk)).length}/${versions.length} usable. Export JSON, then generate charts with bench/report.mjs.`;
     exportEl.disabled = false;
   } finally {
     running = false;

@@ -7,7 +7,7 @@ import { defineConfig } from 'vite';
 const REPO = 'models--Ekam--Libra-TTS';
 const WASM_DIST = resolve('node_modules', 'onnxruntime-web', 'dist');
 // Quantized graphs are build artifacts, deliberately outside the git repo.
-// process.cwd() is poc/webgpu-probe, so ../../../ is the repo's parent directory.
+// process.cwd() is web, so ../../../ is the repo's parent directory.
 // Place the copied quant folder there (sibling of libra-tts-poc), or set LIBRA_QUANT_DIR.
 const QUANT_ROOT = process.env.LIBRA_QUANT_DIR || resolve('../../../libra-quant');
 

@@ -1,7 +1,8 @@
 // Per-graph weight precision. fp16 is the shipped default (872 MB total, exact codes);
-// fp32 comes from the HF cache as a correctness reference, int8 is a rejected experiment.
-// fp16/int8 are build artifacts served from LIBRA_QUANT_DIR (default: ../../../libra-quant).
-// Query form: ?weights=fp32  or  ?weights=talker=fp16,predictor=fp32,decoder=int8
+// fp32 comes from the HF cache as a correctness reference. INT8 was investigated and
+// removed (see quant/INT8-INVESTIGATION.md) but the parser accepts it for local dev.
+// fp16 graphs are served from LIBRA_QUANT_DIR (default: ../../../libra-quant).
+// Query form: ?weights=fp32  or  ?weights=talker=fp16,predictor=fp16,decoder=fp32
 // Unspecified graphs in a custom spec default to fp16.
 import { url } from './ort.js';
 
@@ -13,7 +14,6 @@ export function parseWeights(spec) {
   if (!spec) return all('fp16');
   if (spec === 'fp32') return all('fp32');
   if (LEVELS.includes(spec)) return all(spec);
-  if (spec === 'hybrid16-8') return { talker: 'fp16', predictor: 'fp16', decoder: 'int8' };
   const out = all('fp16');
   for (const part of String(spec).split(',')) {
     const [g, p] = part.split('=').map((s) => s?.trim());
