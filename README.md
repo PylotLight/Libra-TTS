@@ -1,3 +1,5 @@
+> **Hybrid engine in this fork:** [HYBRID.md](HYBRID.md) documents the Python-free ORT-web path (WASM loop + WebGPU decoder), fp16 weights and the benchmark tooling under `web/` / `bench/`. Quantized weights are published at https://huggingface.co/pylotlight/Libra-TTS.
+
 <div align="center">
 
 <picture>
