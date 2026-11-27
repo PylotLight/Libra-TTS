@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Libra ONNX runtime probe</title>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; margin: 2rem; max-width: 900px; }
+    h1 { font-size: 1.3rem; }
+    button { padding: .5rem 1rem; font-size: 1rem; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+    th, td { border: 1px solid #ccc; padding: .35rem .5rem; text-align: left; vertical-align: top; }
+    code { font-family: ui-monospace, monospace; }
+    .ok { color: #16794c; font-weight: 600; }
+    .fail { color: #a4262c; font-weight: 600; }
+    .muted { color: #666; }
+    pre { background: #f5f5f5; padding: .75rem; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>Libra-TTS: ORT-web session / execution-provider probe</h1>
+  <p class="muted">
+    Model files are served from the HF cache (or <code>LIBRA_MODEL_DIR</code>) — nothing to copy into the repo.
+    This only tests session creation and one dummy run per graph; it does not validate audio quality.
+    See <code>docs/VALIDATION.md</code> gate G1.
+  </p>
+  <button id="run">Run probe (WebGPU + WASM)</button>
+  <p class="muted">
+    Isolate one backend to avoid memory pressure:
+    <a href="?ep=wasm">?ep=wasm</a> · <a href="?ep=webgpu">?ep=webgpu</a>
+  </p>
+  <p id="status" class="muted"></p>
+  <div id="results"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

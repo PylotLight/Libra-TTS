@@ -5,3 +5,7 @@ dist/
 .venv/
 *.wav
 .DS_Store
+
+# Hybrid web engine (dev-only Bun/Vite assets)
+web/node_modules/
+web/public/models/

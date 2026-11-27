@@ -1,0 +1,54 @@
+{
+  "schema": "libra-bench-versions/1",
+  "defaults": { "backend": "hybrid", "weights": "fp16" },
+  "versions": [
+    {
+      "id": "fp32-ref",
+      "label": "Libra fp32 — correctness reference",
+      "weights": "fp32",
+      "backend": "hybrid",
+      "revision": "Ekam/Libra-TTS@4a7835a",
+      "notes": "HF snapshot, 1742 MB, exact codes and waveform"
+    },
+    {
+      "id": "fp16-ship",
+      "label": "Libra fp16 — shipping default",
+      "weights": "fp16",
+      "backend": "hybrid",
+      "revision": "quant build 2026-11-27",
+      "notes": "weights-only fp16, 872 MB, 192/192 codes"
+    },
+    {
+      "id": "fp16-fp32dec",
+      "label": "fp16 loop + fp32 decoder",
+      "weights": "talker=fp16,predictor=fp16,decoder=fp32",
+      "backend": "hybrid",
+      "revision": "quant build 2026-11-27",
+      "notes": "1100 MB, bit-identical waveform to fp32"
+    },
+    {
+      "id": "fp16-wasm",
+      "label": "fp16 — WASM fallback",
+      "weights": "fp16",
+      "backend": "wasm",
+      "revision": "quant build 2026-11-27",
+      "notes": "fallback when WebGPU is unavailable"
+    },
+    {
+      "id": "int8-dec",
+      "label": "fp16 loop + int8 decoder (rejected)",
+      "weights": "talker=fp16,predictor=fp16,decoder=int8",
+      "backend": "hybrid",
+      "revision": "quant build 2026-11-27",
+      "notes": "7.5e-3 wave diff and 1.9 s decode — rejected"
+    },
+    {
+      "id": "int8-all",
+      "label": "int8 everywhere (rejected)",
+      "weights": "int8",
+      "backend": "hybrid",
+      "revision": "quant build 2026-11-27",
+      "notes": "1/192 codes — rejected"
+    }
+  ]
+}
