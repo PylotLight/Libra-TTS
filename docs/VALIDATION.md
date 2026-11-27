@@ -76,6 +76,7 @@ Whole-graph fp16 conversion produced invalid mixed-type nodes (`Range`, `Mul`) i
 - [x] INT8 is rejected on **both** quality and latency. Talker INT8 → 10/192 codes (1/192 with INT8 predictor); predictor INT8 → 5/192. INT8 decoder keeps 192/192 codes but waveform diff is 7.5e-3 (vs 1e-4 tolerance) and WebGPU decode takes 1813–1988 ms instead of 57–74 ms (RTF ~0.25, i.e. 4× slower than realtime). No size benefit justifies it.
 - [x] Decision: ship **weights-only fp16 on all three graphs** — 872 MB (−50% vs fp32), 192/192 exact codes, 6.6e-6 waveform diff, gen 900 ms / decode 70 ms / RTF 0.95× (all within noise of fp32). Keep fp32 as the correctness reference. For bit-identical waveform to fp32 use `?weights=talker=fp16,predictor=fp16,decoder=fp32` (1100 MB, 4.47e-8 diff).
 - [x] Download size: 1742 MB fp32 → **872 MB fp16** → 437 MB INT8 (rejected on quality + latency).
+- [x] bf16 considered and not needed here: it is 2 bytes/weight like fp16 (no download win), fp16 already has more mantissa (10 vs 7 bits) and passes exact code parity, and ORT-web's JS `Tensor.DataTypeMap` has `float16` but no `bfloat16` (`onnxruntime-common` 1.31.1), so a bf16 + `Cast` graph would rely on kernels the web runtime does not expose. Upstream's `model.safetensors` is already bf16 for the MLX/Python path, which this fork leaves unchanged.
 
 ## G5 — Latency / resource budget (1 day, Mac)
 
